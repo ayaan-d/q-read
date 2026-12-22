@@ -29,7 +29,9 @@ main{max-width:760px;margin:0 auto;padding:8px 16px 140px}
 .w{cursor:pointer;border-radius:6px;padding:0 1px;text-decoration:underline 2px transparent;text-underline-offset:.55em;transition:text-decoration-color .15s,background .15s}
 .w:hover{background:var(--soft)}
 .w.on{text-decoration-color:var(--accent)}
-.pm{color:var(--muted)}
+/* pause marks have no width of their own: without this they stick out of the line and get cut off */
+.pm{color:var(--muted);padding-inline-end:.32em}
+.ar .pw,.pg.flow .pw{padding-inline-end:.32em}
 .tail{white-space:nowrap}
 .end{font-family:IndoPak;font-size:1em;line-height:1;color:var(--accent);border-radius:50%;padding:0 4px;vertical-align:baseline}
 /* the highlight is drawn on the font's own ring: its centre is .665em down the button, its radius .335em */
@@ -90,14 +92,12 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 #jump{font:inherit;font-size:14px;color:inherit;background:var(--soft);border:0;border-radius:10px;height:40px;padding:0 8px;max-width:120px}
 #jump option{background:var(--sheet);color:var(--ink)}
 a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.find{width:100%;font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:12px;height:48px;padding:0 16px;margin:16px 0 8px}
-.find::placeholder{color:var(--muted)}
 .resume{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:inherit;text-decoration:none}
 .resume b{color:var(--accent);font-weight:600}
 .list{list-style:none;margin:0;padding:0}
 .list li:not(.empty){display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .list a{flex:1;display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;min-height:68px;padding:6px 8px;color:inherit;text-decoration:none}
-@media (hover:hover){.list li:not(.empty):hover{background:var(--soft)}}
+@media (hover:hover){.list li:not(.empty):not(.open):hover{background:var(--soft)}}
 .list .no{color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
 .list .nm small{display:block;color:var(--muted);font-size:13.5px}
 .list .an{font-family:IndoPak;font-size:24px;line-height:1.9;direction:rtl}
@@ -120,10 +120,9 @@ body.no-tj .zj{display:none}
 .paged .sample{font-size:var(--pf,24px)}
 .paged{overflow:hidden}
 .paged header{position:fixed;inset:0 0 auto}
-.paged main{position:fixed;inset:66px 0 60px;max-width:none;padding:0 14px;display:flex;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
-.pg{flex:none;margin:auto;font-family:IndoPak;font-size:var(--pf,24px);direction:rtl;width:var(--pw,100%);animation:pg .18s ease-out}
-.pg.measure{width:max-content;visibility:hidden;animation:none}
-@keyframes pg{from{opacity:0;transform:translateX(var(--from,0))}}
+.paged main,.leafmain{position:fixed;inset:66px 0 60px;max-width:none;padding:0 14px;display:flex;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.pg{flex:none;margin:auto;font-family:IndoPak;font-size:var(--pf,24px);direction:rtl;width:var(--pw,100%)}
+.pg.measure{width:max-content;visibility:hidden}
 .ln{display:flex;justify-content:space-between;align-items:center;column-gap:.2em;height:var(--lh,2em);line-height:var(--lh,2em);white-space:nowrap}
 .ln.mid{justify-content:center;column-gap:.3em}
 /* text too large for the printed lines: let it wrap and scroll */
@@ -132,14 +131,16 @@ body.no-tj .zj{display:none}
 .pg.flow .ln:not(.mid):not(.sura){display:inline;white-space:normal;line-height:inherit}
 .pg.flow .ln>span{white-space:nowrap}
 .pg .w{padding:0}
-.pg:not(.flow) .pm{margin-inline-start:-.14em}
+.pg:not(.flow) .pm{margin-inline-start:-.14em;padding:0}
+.pg.flow.centred{text-align:center}
 .pg .end{padding:0}
 .ln.sura{justify-content:center;position:relative}
 .ln.sura span{border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:999px;line-height:calc(var(--lh)*.8);padding:0 1.6em;color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
-.turn{position:fixed;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;justify-content:center;gap:20px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.turn{z-index:2;position:fixed;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .turn span{min-width:3em;text-align:center}
 .turn{user-select:none;-webkit-user-select:none}
-.turn button{touch-action:manipulation;width:56px;height:56px}
+.turn button{touch-action:manipulation;width:52px;height:56px}
+@media (max-width:360px){.turn button{width:44px}.turn{justify-content:flex-start}}
 .turn button:disabled{opacity:.3;cursor:default}
 .paged .player{bottom:4px}
 header,.turn button{transition:opacity .2s}
@@ -157,7 +158,6 @@ header,.turn button{transition:opacity .2s}
 .tick span{width:24px;height:24px;border-radius:50%;border:1.500px solid color-mix(in srgb,var(--muted) 55%,transparent);display:grid;place-items:center;color:transparent}
 .tick:hover span{border-color:var(--accent)}
 .tick[aria-pressed=true] span{background:var(--accent);border-color:var(--accent);color:var(--bg)}
-.finish{text-align:center;margin:28px 0 0}
 .btn.done{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .btn.done[aria-pressed=true]{background:var(--accent);color:var(--bg)}
 .btn.done[aria-pressed=true] span:nth-of-type(1),.btn.done[aria-pressed=false] span:nth-of-type(2){display:none}
@@ -193,3 +193,33 @@ dialog .btn{min-height:44px}
 .sort{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;font-size:14px;color:var(--muted);border-radius:10px}
 @media (hover:hover){.sort:hover{color:var(--ink)}}
 .nb{display:inline-block}
+
+/* the surahs inside a juz */
+.more{flex:none;width:40px;height:56px;display:grid;place-items:center;color:var(--muted)}
+.more svg{transition:transform .2s}.more[aria-expanded=true] svg{transform:rotate(180deg)}
+.more+.tick{width:42px}
+.list li.open{flex-wrap:wrap}
+.list li>ul{flex:0 0 100%;list-style:none;margin:0 0 8px;padding:0 0 0 20px;background:var(--soft);border-radius:12px}
+.list li>ul li:last-child{border:0}
+.list li>ul a{min-height:56px}.list li>ul .an{font-size:20px}
+
+/* reading view: button at the end of a surah, its title when jumped to, turning a page */
+#blank{display:none}.paged #blank{display:block;position:fixed;inset:0;cursor:default}
+.tick.mini{display:inline-grid;position:relative;width:1.1em;height:1em;padding:0;vertical-align:middle;line-height:1}
+.tick.mini::after{content:"";position:absolute;inset:-.35em -.2em}
+.tick.mini span{width:.95em;height:.95em}.tick.mini svg{width:.6em;height:.6em}
+.tick.mini[aria-pressed=false] span{color:color-mix(in srgb,var(--muted) 55%,transparent)}
+.sura.found span{animation:found 1.6s ease-out}
+@keyframes found{0%,45%{background:color-mix(in srgb,var(--accent) 32%,transparent)}}
+.leaf{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.leaf .leafmain{position:absolute}
+.leaf .paper,.leaf .side,.foldshadow,.round{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.leaf .paper{background:var(--bg);overflow:hidden}
+.leaf .side{overflow:hidden}
+/* the back of the paper: a little darker, with the print faintly showing through */
+.leaf .back{background:color-mix(in srgb,var(--bg) 94%,#777);box-shadow:0 0 26px rgba(0,0,0,.4)}
+.leaf .back .leafmain{opacity:.07}
+.round{background:linear-gradient(to right,rgba(0,0,0,.3),rgba(0,0,0,.1) 10%,rgba(255,255,255,.55) 26%,rgba(255,255,255,.12) 45%,rgba(0,0,0,.07) 75%,transparent)}
+:root[data-theme=dark] .round{background:linear-gradient(to right,rgba(0,0,0,.6),rgba(0,0,0,.15) 10%,rgba(255,255,255,.16) 26%,rgba(255,255,255,.05) 45%,rgba(0,0,0,.2) 75%,transparent)}
+.foldshadow{background:linear-gradient(to left,rgba(0,0,0,.3),rgba(0,0,0,.08) 45%,transparent)}
+@media (max-width:420px){.list a{grid-template-columns:28px 1fr auto;gap:8px;padding-inline:4px}.list .an{font-size:21px}.list .nm small{font-size:13px}.more{width:34px}}

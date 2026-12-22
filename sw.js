@@ -10,7 +10,8 @@ self.addEventListener("fetch", e => {
   e.respondWith((async () => {
     const cache = await caches.open(url.searchParams.has("v") ? "data" : "shell");
     const save = async () => {
-      const r = await fetch(e.request);
+      // "no-cache": always ask whether the file changed, so an update never mixes old and new app files
+      const r = await (fixed ? fetch(e.request) : fetch(e.request, { cache: "no-cache" }));
       if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));
       return r;
     };

@@ -52,7 +52,7 @@ addEventListener("popstate", () => { if (index) { adoptLink(); route(); } });
 const setTitle = (big, small) => { $("title").innerHTML = esc(big) + (small ? `<small>${esc(small)}</small>` : ""); };
 const ICONS = { page: '<path d="M12 6c-2.5-1.6-5.5-1.8-8.500-1.700v13.500c3-.1 6 .1 8.500 1.700 2.500-1.600 5.500-1.800 8.500-1.700V4.300C17.500 4.200 14.500 4.400 12 6zM12 6v13.500"/>', list: '<path d="M4 6h16M4 12h16M4 18h10"/>' };
 function setMode(m) {
-  mode = m;
+  mode = m; endFlip();
   document.body.classList.toggle("paged", m === "page"); document.body.classList.remove("reading");
   $("home").hidden = m === "home"; $("openAccount").hidden = m !== "home"; $("jump").hidden = $("switch").hidden = m === "home"; $("turn").hidden = m !== "page";
   if (m === "home") return;
@@ -79,6 +79,7 @@ const BM = '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor
 const TICK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 const bmButton = (id, label) => `<button class="bmk" data-bm="${id}" aria-pressed="${marks.has("bm", id)}" aria-label="Bookmark ${label}">${BM}</button>`;
 const tickButton = (kind, id, name) => `<button class="tick" data-${kind}="${id}" aria-pressed="${marks.has(kind, id)}" aria-label="${esc(name)} read" title="Mark as read"><span>${TICK}</span></button>`;
+const doneButton = n => `<button class="btn done" data-done="${n}" aria-pressed="${marks.has("done", n)}" title="${esc(index.surahs[n - 1][1])}">${TICK}<span>Mark as read</span><span>Read</span></button>`;
 const ARROW = { false: '<path d="M12 5v14M6 13l6 6 6-6"/>', true: '<path d="M12 19V5M6 11l6-6 6 6"/>' };
 // a bookmark's address, surah and place; nothing for ids that don't exist
 function bookmark(id) {
@@ -96,6 +97,7 @@ function drawBookmarks() {
   // the surahs on a page come from the page list, which may not be loaded yet
   if (!pages && ids.some(id => id[0] === "p")) loadPages().then(() => { if (mode === "home") drawBookmarks(); }, () => {});
 }
+const openJuz = new Set();       // juz whose surahs are showing
 function showList(keep) {        // keep: redraw in place after a sync
   const find = keep ? $("find").value : "", y = keep ? scrollY : 0, open = keep && $("bookmarks").querySelector("details")?.open;
   surah = page = 0; setMode("home");
@@ -112,7 +114,11 @@ function showList(keep) {        // keep: redraw in place after a sync
     const next = index.juz[i + 1], [es, ea] = !next ? [114, 6] : next[1] > 1 ? [next[0], next[1] - 1] : [next[0] - 1, index.surahs[next[0] - 2][4]];
     return { n: i + 1, s, a, es, ea, name };
   })).filter(j => !q || (/^\d+$/.test(q) ? String(j.n) === q : "juz" + j.n === q || index.surahs.slice(j.s - 1, j.es).some(s => [s[1], s[2], s[3]].some(t => fold(t).includes(q)))))
-    .map(j => `<li><a href="#/${j.s}/${j.a}"><span class="no">${j.n}</span><span class="nm">Juz ${j.n}<small><span class="nb">${esc(index.surahs[j.s - 1][1])} ${j.a} –</span> <span class="nb">${j.es === j.s ? "" : esc(index.surahs[j.es - 1][1]) + " "}${j.ea}</span></small></span><span class="an" lang="ar">${esc(j.name)}</span></a>${tickButton("jz", j.n, "Juz " + j.n)}</li>`).join("");
+    .map(j => `<li${openJuz.has(j.n) ? ' class="open"' : ""}><a href="#/${j.s}/${j.a}"><span class="no">${j.n}</span><span class="nm">Juz ${j.n}<small><span class="nb">${esc(index.surahs[j.s - 1][1])} ${j.a} –</span> <span class="nb">${j.es === j.s ? "" : esc(index.surahs[j.es - 1][1]) + " "}${j.ea}</span></small></span><span class="an" lang="ar">${esc(j.name)}</span></a><button class="more" data-more="${j.n}" aria-expanded="${openJuz.has(j.n)}" aria-label="Surahs in juz ${j.n}" title="Surahs in this juz"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${tickButton("jz", j.n, "Juz " + j.n)}${openJuz.has(j.n) ? inJuz(j) : ""}</li>`).join("");
+  const inJuz = j => `<ul>${index.surahs.slice(j.s - 1, j.es).map(s => {
+    const a = s[0] === j.s ? j.a : 1, b = s[0] === j.es ? j.ea : s[4];
+    return `<li><a href="#/${s[0]}/${a}"><span class="no">${s[0]}</span><span class="nm">${esc(s[1])}<small>${a === 1 && b === s[4] ? `${b} ayahs` : `Ayah ${a} – ${b}`}</small></span><span class="an" lang="ar">${esc(s[2])}</span></a>${tickButton("done", s[0], s[1])}</li>`;
+  }).join("")}</ul>`;
   const draw = () => {
     const what = juz() ? "juz" : "surah", dir = desc() ? "Descending" : "Ascending";
     for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.tab === what);
@@ -128,6 +134,11 @@ function showList(keep) {        // keep: redraw in place after a sync
   $("find").value = find;
   $("find").addEventListener("input", draw);
   $("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]")?.dataset.tab; if (t && t !== (juz() ? "juz" : "surah")) { store.set("homeTab", t); draw(); } });
+  $("list").addEventListener("click", e => {
+    const n = +e.target.closest("[data-more]")?.dataset.more; if (!n) return;
+    if (!openJuz.delete(n)) openJuz.add(n);
+    draw(); $("list").querySelector(`[data-more="${n}"]`).focus({ preventScroll: true });
+  });
   $("sort").addEventListener("click", () => { store.set(juz() ? "juzDesc" : "surahDesc", !desc()); draw(); });
   $("find").addEventListener("keydown", e => { if (e.key === "Enter") $("list").querySelector("a")?.click(); });
   draw(); drawBookmarks(); scrollTo(0, y);
@@ -161,18 +172,18 @@ function runsHTML(runs) {
   });
   return out;
 }
-const wordHTML = (s, n, k, w, gloss) => `<span class="w" tabindex="0" role="button" data-k="${s}:${n}" data-w="${k}" aria-label="${esc(w[2])}: ${esc(w[1])}"><span class="wa">${runsHTML(w[0])}</span>${gloss ? `<span class="gl"><i>${esc(w[2])}</i><b>${esc(w[1])}</b></span>` : ""}</span>`;
+const wordHTML = (s, n, k, w, gloss) => `<span class="w${/[\u0615\u0617\u06d6-\u06dc\u06eb]$/.test(w[0].map(r => typeof r === "string" ? r : r[1]).join("")) ? " pw" : ""}" tabindex="0" role="button" data-k="${s}:${n}" data-w="${k}" aria-label="${esc(w[2])}: ${esc(w[1])}"><span class="wa">${runsHTML(w[0])}</span>${gloss ? `<span class="gl"><i>${esc(w[2])}</i><b>${esc(w[1])}</b></span>` : ""}</span>`;
 const markHTML = m => `<span class="pm">${esc(m)}</span>`;
 const endHTML = (s, a) => `<button class="end" data-play="${s}:${a.n}" aria-label="Play ayah ${a.n}">${esc(a.e)}</button>`;
 
 function ayahHTML(s, a) {
   let wi = 0;
-  const parts = a.x.map(i => typeof i === "string" ? markHTML(i) : wordHTML(s, a.n, wi++, i, true));
-  // keep the last word, its pause marks and the ayah marker together on one line
-  let last = a.x.length - 1; while (last > 0 && typeof a.x[last] === "string") last--;
+  const parts = [];              // a word and the pause marks after it stay together on one line
+  for (const i of a.x) if (typeof i !== "string") parts.push(wordHTML(s, a.n, wi++, i, true)); else if (parts.length) parts[parts.length - 1] += " " + markHTML(i); else parts.push(markHTML(i));
+  const last = parts.length - 1;
   return `<article class="ayah" id="a${a.n}">
     <div class="meta"><span class="key">${s}:${a.n}</span>${bmButton(`${s}:${a.n}`, `ayah ${a.n}`)}</div>
-    <div class="ar" lang="ar">${parts.slice(0, last).join(" ")} <span class="tail">${parts.slice(last).join(" ")} ${endHTML(s, a)}</span></div>
+    <div class="ar" lang="ar">${parts.slice(0, last).map(x => x.includes('class="pm"') ? `<span class="tail">${x}</span>` : x).join(" ")} <span class="tail">${parts[last]} ${endHTML(s, a)}</span></div>
     <p class="tl">${esc(a.tl)}</p>
     <p class="tr">${esc(a.tr)}</p>
   </article>`;
@@ -207,7 +218,7 @@ async function showSurah(n, ayah) {
   $("jump").innerHTML = ayahs.map(a => `<option value="${a.n}">Ayah ${a.n}</option>`).join("");
   const link = (k, label) => { const t = index.surahs[k - 1]; return t ? `<a href="#/${k}"><small>${label}</small>${esc(t[1])}</a>` : ""; };
   main.innerHTML = (n === 1 || n === 9 ? "" : `<div class="opening"><div class="ar" lang="ar">${BISMILLAH}</div></div>`) +
-    ayahs.map(a => ayahHTML(n, a)).join("") + `<p class="finish"><button class="btn done" data-done="${n}" aria-pressed="${marks.has("done", n)}">${TICK}<span>Mark as read</span><span>Read</span></button></p><nav class="pager" aria-label="Other surahs">${link(n - 1, "Previous")}${link(n + 1, "Next")}</nav>`;
+    ayahs.map(a => ayahHTML(n, a)).join("") + `<p class="finish">${doneButton(n)}</p><nav class="pager" aria-label="Other surahs">${link(n - 1, "Previous")}${link(n + 1, "Next")}</nav>`;
   if (ayah > 1) { $("jump").value = ayah; goTo(ayah); } else scrollTo(0, 0);
   setLast(n, ayah || 1);
 }
@@ -215,7 +226,7 @@ async function showSurah(n, ayah) {
 // ---------- reading view ----------
 function lineHTML(line) {
   if (line === 0) return `<div class="ln mid"><span>${BISMILLAH}</span></div>`;
-  if (typeof line === "number") return `<div class="ln sura"><span>${esc("سورة " + index.surahs[line - 1][2])}</span></div>`;
+  if (typeof line === "number") return `<div class="ln sura" data-s="${line}"><span>${esc("سورة " + index.surahs[line - 1][2])}</span></div>`;
   const out = [];
   for (const [s, n, from, to] of line) {
     const a = book[s][n - 1]; let k = -1, lead = "";
@@ -228,6 +239,7 @@ function lineHTML(line) {
     if (to === a.w.length) out.push(endHTML(s, a));
   }
   const [s, n, , to] = line.at(-1), ends = n === index.surahs[s - 1][4] && to === book[s][n - 1].w.length;
+  if (ends) out.push(tickButton("done", s, index.surahs[s - 1][1]).replace("tick", "tick mini"));
   return `<div class="ln" data-t="${ends ? "end" : "full"}">${out.map(x => `<span>${x}</span>`).join(" ")}</div>`;
 }
 
@@ -248,17 +260,21 @@ function fitPage() {
   document.documentElement.style.setProperty("--pf", size + "px");
   pg.style.setProperty("--pf", size + "px"); pg.style.setProperty("--lh", row + "px"); pg.style.setProperty("--pw", (flow ? W : max * size) + "px");
   // short lines (the end of a surah, the two opening pages) are centred, the rest fill the width as in print
-  lines.forEach((l, i) => { l.style.fontSize = !flow && wide[i] > max ? max / wide[i] + "em" : ""; if (l.dataset.t && (opening || (l.dataset.t === "end" && wide[i] < max * .8))) l.classList.add("mid"); });
-  pg.classList.toggle("flow", flow); pg.classList.remove("measure");
+  // (wrapped text has no short lines; a title or bismillah too wide for the screen gets smaller)
+  const most = flow ? W / size : max;
+  lines.forEach((l, i) => { l.style.fontSize = !(flow && l.dataset.t) && wide[i] > most ? most / wide[i] + "em" : ""; if (!flow && l.dataset.t && (opening || (l.dataset.t === "end" && wide[i] < max * .8))) l.classList.add("mid"); });
+  pg.classList.toggle("flow", flow); pg.classList.toggle("centred", opening); pg.classList.remove("measure");
 }
 
 let target = 0;                  // the page being turned to, so quick clicks add up even while one is loading
-async function showPage(p, from = 0) {
-  const my = ++routeId; if (typeof p === "number") target = p;
+let targetS = 0;                 // the same for surahs
+// p: a page number, or "2:255" to open where that ayah starts. d: 1 or -1 turns the page forwards or back.
+async function showPage(p, d = 0) {
+  const my = ++routeId, at = typeof p === "string" ? p.split(":").map(Number) : null; if (!at) target = p;
   try {
     await loadPages();
     if (my !== routeId) return;
-    if (typeof p === "string") target = p = startPage[p] || 1;
+    if (at) target = p = startPage[p] || 1;
     const need = new Set(pages[p - 1].slice(1).flatMap(l => l.length ? l.map(x => x[0]) : []));
     await Promise.all([...need].map(load));
   } catch { if (my === routeId) { stopAyah(); setMode("page"); loadFailed("Reading view", ""); } return; }
@@ -266,19 +282,69 @@ async function showPage(p, from = 0) {
   if (my !== routeId) return;
   const wasReading = document.body.classList.contains("reading");
   if (mode !== "page") { stopAyah(); setMode("page"); $("jump").innerHTML = pages.map((_, i) => `<option value="${i + 1}">Page ${i + 1}</option>`).join(""); }
+  const old = page && page !== p ? main.querySelector(".pg") : null, oldTop = main.scrollTop;
   surah = 0; page = p;
   const [juz, ...lines] = pages[p - 1], segs = lines.filter(l => l.length).flat();
-  const first = segs.find(x => x[2] === 0) || segs[0], s = index.surahs[segs[0][0] - 1];
+  const first = at || segs.find(x => x[2] === 0) || segs[0], n = targetS = at ? at[0] : segs[0][0], s = index.surahs[n - 1];
   setTitle(s[1], `Juz ${juz}`); document.title = `${s[1]} · page ${p}`;
-  $("jump").value = p; $("pageNo").textContent = p; $("bmPage").dataset.bm = "p" + p; $("bmPage").setAttribute("aria-pressed", marks.has("bm", "p" + p)); $("prevP").disabled = p === 1; $("nextP").disabled = p === pages.length;
-  main.innerHTML = `<div class="pg" lang="ar" style="--from:${from}px">${lines.map(lineHTML).join(" ")}</div>`;
-  document.body.classList.toggle("reading", wasReading || from !== 0);
+  $("jump").value = p; $("pageNo").textContent = p; $("bmPage").dataset.bm = "p" + p; $("bmPage").setAttribute("aria-pressed", marks.has("bm", "p" + p)); $("prevP").disabled = p === 1; $("nextP").disabled = p === pages.length; $("prevS").disabled = n === 1; $("nextS").disabled = n === 114;
+  main.innerHTML = `<div class="pg" lang="ar">${lines.map(lineHTML).join(" ")}</div>`;
+  document.body.classList.toggle("reading", !at && (wasReading || d !== 0));
   fitPage(); scrollTo(0, 0); main.scrollTop = 0; setLast(first[0], first[1], p); showPlaying();
+  if (at) { setHere(`#/page/${at[0]}:${at[1]}`); showStart(...at); }
+  flip(old && d, old, oldTop);
   // have the next page's surah ready
   const nextLine = pages[p]?.slice(1).filter(l => l.length).at(-1); if (nextLine) load(nextLine[0][0]).catch(() => {});
 }
+// scroll to where a surah (its title) or an ayah starts, for when the page is larger than the screen
+function showStart(s, n) {
+  const title = n === 1 && main.querySelector(`.sura[data-s="${s}"]`), el = title || main.querySelector(`.w[data-k="${s}:${n}"]`); if (!el) return;
+  if (main.scrollHeight > main.clientHeight + 4) main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top - 6;
+  if (title) title.classList.add("found");
+}
+// Turning a page, like a book bound on the right: the bottom left corner lifts and the paper curls over to the right,
+// showing its back. The new page is already in place underneath, so the reader can carry on at once; quick turns are shorter.
+let flipped = 0, flipId = 0;
+const endFlip = () => { flipId++; document.querySelectorAll(".leaf").forEach(x => x.remove()); };
+function flip(d, old, oldTop) {
+  endFlip(); if (!d || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const now = performance.now(), ms = now - flipped < 1000 ? 380 : 950, my = flipId; flipped = now;
+  const W = innerWidth, H = innerHeight, D = Math.ceil(Math.hypot(W, H)), curl = Math.min(W * .5, 260);
+  const box = (cls, parent, w, h) => { const el = document.createElement("div"); el.className = cls; el.style.width = w + "px"; el.style.height = h + "px"; parent.append(el); return el; };
+  const sheet = (cls, parent, pg, top) => { const el = box(cls, parent, W, H), m = document.createElement("div"); m.className = "leafmain"; m.append(pg); el.append(m); m.scrollTop = top; return el; };
+  const leaf = document.createElement("div"); leaf.className = "leaf"; leaf.inert = true; document.body.append(leaf);
+  const top = d > 0 ? oldTop : main.scrollTop, pg = d > 0 ? old : main.querySelector(".pg").cloneNode(true);
+  if (d < 0) sheet("paper", leaf, old, oldTop);               // going back: the old page stays until the new one covers it
+  // Everything is placed along the fold. "side" is the half of the screen to the right of it: it shows the part of the page
+  // still lying flat, and over that the lifted part, mirrored in the fold.
+  const shadow = box("foldshadow", leaf, 90, 2 * D), side = box("side", leaf, D, 2 * D);
+  const flat = sheet("paper", side, pg, top), back = sheet("paper back", side, pg.cloneNode(true), top), round = box("round", back, curl, 2 * D);
+  const mirror = new DOMMatrix([-1, 0, 0, 1, 0, 0]), move = (x, y) => new DOMMatrix([1, 0, 0, 1, x, y]);
+  const draw = t => {                                         // t: 0 the page lies flat, 1 it has been turned
+    const a = (30 - 24 * t) * Math.PI / 180, lean = Math.tan(a) * H / 2, x = -lean + (W + 2 * lean) * t;
+    const fold = move(x, H / 2).multiply(new DOMMatrix([Math.cos(a), -Math.sin(a), Math.sin(a), Math.cos(a), 0, 0])), un = move(0, D).multiply(fold.inverse());
+    const over = move(0, D).multiply(mirror).multiply(fold.inverse());
+    side.style.transform = fold.multiply(move(0, -D)); shadow.style.transform = fold.multiply(move(-90, -D));
+    flat.style.transform = un; back.style.transform = over; round.style.transform = over.inverse();
+  };
+  let start = 0;
+  const frame = ts => {
+    if (my !== flipId) return;
+    start ||= ts; const k = Math.min(1, (ts - start) / ms), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+    if (k === 1) return endFlip();
+    draw(d > 0 ? e : 1 - e); requestAnimationFrame(frame);
+  };
+  draw(d > 0 ? 0 : 1); requestAnimationFrame(frame);
+}
+// from surah to surah; opens each one where it starts
+const turnSurah = d => {
+  const s = targetS + d; follow = false; tip.classList.remove("show"); if (s < 1 || s > 114) return;
+  targetS = s; target = startPage[s + ":1"]; return showPage(s + ":1", d);
+};
+$("nextS").onclick = () => turnSurah(1);
+$("prevS").onclick = () => turnSurah(-1);
 // the mushaf opens from the right, so the next page is on the left
-const turn = d => { const p = target + d; follow = false; tip.classList.remove("show"); if (p >= 1 && p <= pages.length) return showPage(p, -24 * d); };
+const turn = d => { const p = target + d; follow = false; tip.classList.remove("show"); if (p >= 1 && p <= pages.length) return showPage(p, d); };
 $("nextP").onclick = () => turn(1);
 $("prevP").onclick = () => turn(-1);
 addEventListener("resize", () => { if (mode === "page") fitPage(); });
@@ -416,9 +482,18 @@ main.addEventListener("click", e => {
   if (e.target.closest("[data-bm],[data-done]")) return;
   const end = e.target.closest("[data-play]");
   if (end) { const [s, n] = end.dataset.play.split(":").map(Number); cur && cur.s === s && cur.n === n && !aa.paused ? pauseAyah() : (follow = true, playAyah(s, n)); return; }
-  const w = e.target.closest(".w"); if (w) return playWord(w);
-  if (mode === "page") document.body.classList.toggle("reading");
+  const w = e.target.closest(".w"); if (w && !(mode === "page" && besideWord(w, e))) return playWord(w);
+  if (mode === "page") toggleControls();
 });
+const toggleControls = () => document.body.classList.toggle("reading");
+// a word's box is much taller than its letters; in the reading view the space between the lines counts as empty
+function besideWord(w, e) {
+  if (!e.detail) return false;   // not a real tap (screen readers)
+  const r = w.getBoundingClientRect(), em = parseFloat(getComputedStyle(w).fontSize);
+  return Math.abs(e.clientY - (r.top + r.height / 2)) > em * .6;
+}
+$("blank").onclick = toggleControls;                          // above and below the page
+$("turn").addEventListener("click", e => { if (!e.target.closest("button")) toggleControls(); });
 main.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("w")) { e.preventDefault(); playWord(e.target); } });
 
 // ---------- ayah audio with word highlighting ----------
@@ -461,7 +536,7 @@ async function step(d) {
     if (mode !== "page" || !index.surahs[s - 1]) { if (d > 0) stopAyah(); return; }
     n = d > 0 ? 1 : index.surahs[s - 1][4];
   }
-  if (mode === "page" && follow && startPage[s + ":" + n] !== page) await showPage(startPage[s + ":" + n], -24 * d);
+  if (mode === "page" && follow && startPage[s + ":" + n] !== page) await showPage(startPage[s + ":" + n], d);
   if (cur === was) playAyah(s, n);
 }
 aa.addEventListener("pause", () => { if (cur && !aa.ended) setPP(false); });
@@ -473,7 +548,7 @@ aa.addEventListener("timeupdate", () => {
   unmark(); onWord = k;
   const els = wordEls(k); els.forEach(x => x.classList.add("on"));
   if (mode === "page" && follow && els.length && main.scrollHeight > main.clientHeight + 4) els[0].scrollIntoView({ block: "nearest" });
-  if (k >= 0 && !els.length && mode === "page" && follow) { const p = pageOfWord(cur.s, cur.n, k); if (p && p !== page) showPage(p, -24); }
+  if (k >= 0 && !els.length && mode === "page" && follow) { const p = pageOfWord(cur.s, cur.n, k); if (p && p !== page) showPage(p, 1); }
 });
 aa.addEventListener("ended", () => { if (auto.checked) step(1); else stopAyah(); });
 $("toggleA").onclick = () => { if (!cur) return; if (aa.paused) { follow = true; playAyah(cur.s, cur.n); } else pauseAyah(); };
