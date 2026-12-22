@@ -54,6 +54,12 @@ body.wbw .ayah .w{display:inline-flex;flex-direction:column;align-items:center;m
 .gl i{display:block;font-size:12px;color:var(--muted)}.gl b{display:block;font-size:12.5px;font-weight:500}
 body.wbw .ayah .gl{display:block}
 body.wbw .tail{white-space:normal}
+body.no-gtr .gl b,body.no-gtl .gl i{display:none}
+/* the underline of the word being recited goes under the Arabic, not under its meaning */
+body.wbw .ayah .w,.pg.glossed .w{text-decoration:none}
+
+body.wbw .ayah .wa,.pg.glossed .wa{text-decoration:underline 2px transparent;text-underline-offset:.4em;transition:text-decoration-color .15s}
+body.wbw .ayah .w.on .wa,.pg.glossed .w.on .wa{text-decoration-color:var(--accent)}
 
 .tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:7px 11px;font-size:13.5px;line-height:1.35;text-align:center;max-width:220px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
 .tip.show{opacity:1;transform:none}
@@ -71,6 +77,8 @@ body.wbw .tail{white-space:normal}
 .sheet h3{font-size:12.5px;font-weight:600;color:var(--muted);margin:22px 0 6px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
 .row label{flex:1;cursor:pointer}
+.row.sub{padding-left:16px;font-size:15px;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
 .sw{appearance:none;width:44px;height:26px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .sw:checked{background:var(--accent)}.sw:checked::after{transform:translateX(18px)}
@@ -133,6 +141,9 @@ body.no-tj .zj{display:none}
 .pg.flow .ln:not(.mid):not(.sura){display:inline;white-space:normal;line-height:inherit}
 .pg.flow .ln>span{white-space:nowrap}
 .pg .w{padding:0}
+.pg.glossed{line-height:1.6;text-align:start}
+.pg.glossed .w{display:inline-flex;flex-direction:column;align-items:center;margin:0 4px 14px;vertical-align:top}
+.pg.glossed .gl{display:block;white-space:normal}
 .pg:not(.flow) .pm{margin-inline-start:-.14em;padding:0}
 .pg.flow.centred{text-align:center}
 .pg .end{padding:0}

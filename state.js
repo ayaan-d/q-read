@@ -12,7 +12,7 @@ const store = {
   clear() { for (const k of Object.keys(localStorage)) if (k.startsWith("ipr:")) localStorage.removeItem(k); },
 };
 let onChange = () => {};         // account.js listens here
-const SYNCED = ["theme", "optTj", "optTr", "optTl", "optWbw", "optAuto", "optSize", "optPageSize", "last", "homeTab", "surahDesc", "juzDesc"];
+const SYNCED = ["theme", "optTj", "optTr", "optTl", "optWbw", "optPageWbw", "optWbwTr", "optWbwTl", "optTapSound", "optHoverTr", "optHoverTl", "optAuto", "optSize", "optPageSize", "last", "homeTab", "surahDesc", "juzDesc"];
 
 // marks: id -> [time, 1 or 0]. "bm" holds bookmarks ("2:255" an ayah, "p49" a page), "done" surahs read ("67"), "jz" juz read ("30").
 // A removed mark stays as 0, so another device doesn't bring it back.

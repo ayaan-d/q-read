@@ -9,8 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/indopak-nastaleeq.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?b=a0db0af3">
-<script src="state.js?b=86083249"></script>
+<link rel="stylesheet" href="app.css?b=f477587f">
+<script src="state.js?b=f296259a"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -55,14 +55,24 @@
   <div class="row listonly"><label for="optTr">Translation</label><input class="sw" type="checkbox" id="optTr"></div>
   <div class="row listonly"><label for="optTl">Transliteration</label><input class="sw" type="checkbox" id="optTl"></div>
   <div class="row listonly"><label for="optWbw">Word by word</label><input class="sw" type="checkbox" id="optWbw"></div>
+  <div class="row pageonly"><label for="optPageWbw">Word by word</label><input class="sw" type="checkbox" id="optPageWbw"></div>
+  <div id="wbwParts">
+    <div class="row sub"><label for="optWbwTr">Meaning under each word</label><input class="sw" type="checkbox" id="optWbwTr"></div>
+    <div class="row sub"><label for="optWbwTl">Transliteration under each word</label><input class="sw" type="checkbox" id="optWbwTl"></div>
+  </div>
   <h3>Arabic size <span class="pageonly" id="pageSizeText"></span></h3>
   <input class="listonly" type="range" id="optSize" min="24" max="52" step="2" aria-label="Arabic text size">
   <input class="pageonly" type="range" id="optPageSize" min="80" max="220" step="10" aria-label="Arabic text size in the reading view">
   <div class="sample" lang="ar">تَبٰرَكَ الَّذِیْ</div>
+  <h3>Tapping a word</h3>
+  <div class="row"><label for="optTapSound">Play it out loud</label><input class="sw" type="checkbox" id="optTapSound"></div>
+  <div class="row"><label for="optHoverTr">Show its meaning on hover</label><input class="sw" type="checkbox" id="optHoverTr"></div>
+  <div class="row"><label for="optHoverTl">Show its transliteration on hover</label><input class="sw" type="checkbox" id="optHoverTl"></div>
+  <p class="hint">On a phone, tapping shows the meaning and transliteration.</p>
   <h3>Audio</h3>
   <div class="row"><label for="optAuto">Continue to the next ayah</label><input class="sw" type="checkbox" id="optAuto"></div>
   <h3>Offline</h3>
-  <div class="row"><span id="offText">Surahs you open are kept for offline reading. Audio needs internet.</span><button class="btn" id="offBtn">Save all</button></div>
+  <div class="row"><span id="offText">Download the whole Quran to read without internet (7 MB, no audio). Surahs you open are saved anyway.</span><button class="btn" id="offBtn">Download all</button></div>
   <h3>Tajweed key</h3>
   <div class="legend" id="legend"></div>
   <h3>About</h3>
@@ -73,7 +83,7 @@
 
 <audio id="wordAudio" preload="none"></audio>
 <audio id="ayahAudio" preload="none"></audio>
-<script src="app.js?b=afd15be2"></script>
+<script src="app.js?b=dcdcda62"></script>
 <script src="account.js?b=0cc88264"></script>
 </body>
 </html>

@@ -181,14 +181,14 @@ function runsHTML(runs) {
   });
   return out;
 }
-const wordHTML = (s, n, k, w, gloss) => `<span class="w${/[\u0615\u0617\u06d6-\u06dc\u06eb]$/.test(w[0].map(r => typeof r === "string" ? r : r[1]).join("")) ? " pw" : ""}" tabindex="0" role="button" data-k="${s}:${n}" data-w="${k}" aria-label="${esc(w[2])}: ${esc(w[1])}"><span class="wa">${runsHTML(w[0])}</span>${gloss ? `<span class="gl"><i>${esc(w[2])}</i><b>${esc(w[1])}</b></span>` : ""}</span>`;
+const wordHTML = (s, n, k, w) => `<span class="w${/[\u0615\u0617\u06d6-\u06dc\u06eb]$/.test(w[0].map(r => typeof r === "string" ? r : r[1]).join("")) ? " pw" : ""}" tabindex="0" role="button" data-k="${s}:${n}" data-w="${k}" aria-label="${esc(w[2])}: ${esc(w[1])}"><span class="wa">${runsHTML(w[0])}</span><span class="gl"><i>${esc(w[2])}</i><b>${esc(w[1])}</b></span></span>`;
 const markHTML = m => `<span class="pm">${esc(m)}</span>`;
 const endHTML = (s, a) => `<button class="end" data-play="${s}:${a.n}" aria-label="Play ayah ${a.n}">${esc(a.e)}</button>`;
 
 function ayahHTML(s, a) {
   let wi = 0;
   const parts = [];              // a word and the pause marks after it stay together on one line
-  for (const i of a.x) if (typeof i !== "string") parts.push(wordHTML(s, a.n, wi++, i, true)); else if (parts.length) parts[parts.length - 1] += " " + markHTML(i); else parts.push(markHTML(i));
+  for (const i of a.x) if (typeof i !== "string") parts.push(wordHTML(s, a.n, wi++, i)); else if (parts.length) parts[parts.length - 1] += " " + markHTML(i); else parts.push(markHTML(i));
   const last = parts.length - 1;
   return `<article class="ayah" id="a${a.n}">
     <div class="meta"><span class="key">${s}:${a.n}</span>${bmButton(`${s}:${a.n}`, `ayah ${a.n}`)}</div>
@@ -242,7 +242,7 @@ function lineHTML(line) {
     for (const i of a.x) {                       // a word and the pause marks after it stay together
       if (typeof i === "string") { if (k < 0) lead += markHTML(i) + " "; else if (k >= from && k <= to) out[out.length - 1] += " " + markHTML(i); continue; }
       k++;
-      if (k >= from && k <= to) out.push(lead + wordHTML(s, n, k, i, false));
+      if (k >= from && k <= to) out.push(lead + wordHTML(s, n, k, i));
       lead = "";
     }
     if (to === a.w.length) out.push(endHTML(s, a));
@@ -255,7 +255,7 @@ function lineHTML(line) {
 function fitPage() {
   const pg = main.querySelector(".pg"); if (!pg) return;
   const lines = [...pg.querySelectorAll(".ln")], box = getComputedStyle(main);
-  pg.classList.remove("flow");
+  pg.classList.remove("flow", "glossed");
   const W = Math.min(main.clientWidth - parseFloat(box.paddingLeft) * 2, 900), H = main.clientHeight, base = 40;
   for (const l of lines) if (l.dataset.t) l.classList.remove("mid");
   pg.classList.add("measure"); pg.style.setProperty("--pf", base + "px");
@@ -264,15 +264,18 @@ function fitPage() {
   // one crowded line must not shrink the whole page: it gets smaller text of its own instead
   const max = Math.min(Math.max(...wide), 1.06 * ([...wide].sort((a, b) => b - a)[2] ?? Infinity)), opening = page <= 2;
   // 100% fits the screen. Larger text keeps the printed lines while they fit the width, then wraps.
-  const scale = pageSize.value / 100, size = Math.min(W / max, H / 15 / 1.9, opening ? W / 11 : Infinity) * scale;
-  const flow = size * max > W + 1, row = flow ? size * 2.15 : Math.max(Math.min(H / 15, size * 2.4), size * 1.9);
+  // Word by word never fits the printed lines, so it always wraps, in text that is easy to read.
+  const glossed = wbwOn("optPageWbw"), fit = Math.min(W / max, H / 15 / 1.9, opening ? W / 11 : Infinity);
+  const scale = pageSize.value / 100, size = (glossed ? Math.max(fit, 26) : fit) * scale;
+  const flow = glossed || size * max > W + 1, row = flow ? size * 2.15 : Math.max(Math.min(H / 15, size * 2.4), size * 1.9);
   document.documentElement.style.setProperty("--pf", size + "px");
   pg.style.setProperty("--pf", size + "px"); pg.style.setProperty("--lh", row + "px"); pg.style.setProperty("--pw", (flow ? W : max * size) + "px");
   // short lines (the end of a surah, the two opening pages) are centred, the rest fill the width as in print
   // (wrapped text has no short lines; a title or bismillah too wide for the screen gets smaller)
   const most = flow ? W / size : max;
   lines.forEach((l, i) => { l.style.fontSize = !(flow && l.dataset.t) && wide[i] > most ? most / wide[i] + "em" : ""; if (!flow && l.dataset.t && (opening || (l.dataset.t === "end" && wide[i] < max * .8))) l.classList.add("mid"); });
-  pg.classList.toggle("flow", flow); pg.classList.toggle("centred", opening); pg.classList.remove("measure");
+  pg.classList.toggle("flow", flow); pg.classList.toggle("glossed", glossed); pg.classList.toggle("centred", opening); pg.classList.remove("measure");
+  if (flow) pg.style.setProperty("--pw", Math.min(W, main.clientWidth - parseFloat(box.paddingLeft) * 2) + "px");      // a scrollbar may have appeared
 }
 
 let target = 0;                  // the page being turned to, so quick clicks add up even while one is loading
@@ -408,7 +411,16 @@ const bodyClass = (c, when) => on => document.body.classList.toggle(c, on === wh
 flag("optTj", true, bodyClass("no-tj", false));
 flag("optTr", true, bodyClass("no-tr", false));
 flag("optTl", false, bodyClass("no-tl", false));
-flag("optWbw", false, bodyClass("wbw", true));
+// word by word: on or off for each view, with the meaning, the transliteration or both
+const wbwOn = id => store.get(id, false) && (store.get("optWbwTr", true) || store.get("optWbwTl", true));
+const applyWbw = () => {
+  document.body.classList.toggle("wbw", wbwOn("optWbw"));
+  document.body.classList.toggle("no-gtr", !store.get("optWbwTr", true)); document.body.classList.toggle("no-gtl", !store.get("optWbwTl", true));
+  showParts(); if (mode === "page") { applyPageSize(); showPlaying(); }
+};
+const showParts = () => { $("wbwParts").hidden = !store.get(mode === "page" ? "optPageWbw" : "optWbw", false); };
+for (const [id, def] of [["optWbw", false], ["optPageWbw", false], ["optWbwTr", true], ["optWbwTl", true]]) flag(id, def, applyWbw);
+for (const id of ["optTapSound", "optHoverTr", "optHoverTl"]) flag(id, true);
 const auto = flag("optAuto", true);
 const size = $("optSize"), applySize = () => document.documentElement.style.setProperty("--ar", size.value + "px");
 const readSize = () => { size.value = store.get("optSize", innerWidth < 600 ? 28 : 34); applySize(); }; readSize(); rereads.push(readSize);
@@ -416,7 +428,7 @@ size.addEventListener("input", () => { applySize(); store.set("optSize", +size.v
 const THEME_ICONS = { light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"/>',
   sepia: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>', dark: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>' };
 const pageSize = $("optPageSize");
-const applyPageSize = () => { $("pageSizeText").textContent = pageSize.value === "100" ? "· fits the screen" : `· ${pageSize.value}%`; if (mode === "page") fitPage(); };
+const applyPageSize = () => { $("pageSizeText").textContent = pageSize.value === "100" && !wbwOn("optPageWbw") ? "· fits the screen" : `· ${pageSize.value}%`; if (mode === "page") fitPage(); };
 const readPageSize = () => { pageSize.value = store.get("optPageSize", 100); applyPageSize(); }; readPageSize(); rereads.push(readPageSize);
 pageSize.addEventListener("input", () => { applyPageSize(); store.set("optPageSize", +pageSize.value); });
 const setTheme = t => {
@@ -434,6 +446,7 @@ const readTheme = () => { const t = store.get("theme", "light"); setTheme(THEME_
 const refresh = () => { rereads.forEach(f => f()); if (!index) return; if (mode === "home" && $("list")) showList(true); else showMarks(); };
 const openSheet = open => {
   if (open === $("sheet").classList.contains("show")) return;
+  showParts();
   for (const id of ["sheet", "scrim"]) $(id).classList.toggle("show", open);
   $("sheet").inert = !open; (open ? $("closeSettings") : $("openSettings")).focus();
 };
@@ -451,12 +464,12 @@ $("offBtn").onclick = async () => {
     const work = async () => {
       for (let url; url = todo.pop();) {
         if (!await cache.match(url)) await cache.add(url);
-        text.textContent = `Saving… ${Math.round(++done / allUrls().length * 100)}%`;
+        text.textContent = `Downloading… ${Math.round(++done / allUrls().length * 100)}%`;
       }
     };
     await Promise.all([work(), work(), work(), work()]);
-    text.textContent = "The whole Quran is saved for offline reading. Audio needs internet."; btn.hidden = true;
-  } catch { text.textContent = "Couldn't save everything. Check your connection and try again."; btn.disabled = false; }
+    text.textContent = "The whole Quran is saved on this device for reading without internet. Audio still needs internet."; btn.hidden = true;
+  } catch { text.textContent = "Couldn't download everything. Check your connection and try again."; btn.disabled = false; }
 };
 async function initOffline() {
   if (!("serviceWorker" in navigator) || !("caches" in window)) { $("offText").textContent = "Offline reading isn't available here."; $("offBtn").hidden = true; return; }
@@ -464,46 +477,64 @@ async function initOffline() {
   const cache = await caches.open("data"), keys = await cache.keys();
   const old = keys.filter(r => !r.url.endsWith("?v=" + index.v));
   await Promise.all(old.map(r => cache.delete(r)));      // surahs from an earlier build
-  if (keys.length - old.length >= allUrls().length) { $("offText").textContent = "The whole Quran is saved for offline reading. Audio needs internet."; $("offBtn").hidden = true; }
+  if (keys.length - old.length >= allUrls().length) { $("offText").textContent = "The whole Quran is saved on this device for reading without internet. Audio still needs internet."; $("offBtn").hidden = true; }
 }
 
 // ---------- word audio + tooltip ----------
 const wa = $("wordAudio"), aa = $("ayahAudio"), tip = $("tip");
 let tipTimer;
+const hideTip = () => tip.classList.remove("show");
 const showTip = (html, x, y, ms) => {
   tip.innerHTML = html;
   tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2)) + "px";
   tip.style.top = Math.max(68, y - tip.offsetHeight - 6) + "px";
-  tip.classList.add("show"); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip.classList.remove("show"), ms);
+  tip.classList.add("show"); clearTimeout(tipTimer); if (ms) tipTimer = setTimeout(hideTip, ms);
 };
 const audioFailed = () => showTip("Audio couldn't load. Check your internet connection.", innerWidth / 2, 140, 4000);
 const unmark = () => main.querySelectorAll(".w.on").forEach(x => x.classList.remove("on"));
+// the meaning and transliteration of a word, leaving out what word by word already shows under it. ms: 0 keeps it up
+const showWordTip = (el, ms) => {
+  const [s, n] = el.dataset.k.split(":"), w = book[s][n - 1].w[+el.dataset.w], under = wbwOn(mode === "page" ? "optPageWbw" : "optWbw");
+  const want = (hover, part) => store.get(hover, true) && !(under && store.get(part, true));
+  const html = (want("optHoverTl", "optWbwTl") ? `<i>${esc(w[2])}</i>` : "") + (want("optHoverTr", "optWbwTr") ? esc(w[1]) : ""), r = el.getBoundingClientRect();
+  if (html) showTip(html, r.left + r.width / 2, r.top, ms); else hideTip();
+};
+const tapWord = (el, mouse) => { if (store.get("optTapSound", true)) playWord(el); showWordTip(el, mouse ? 0 : 1800); };
+// with a mouse, pointing at a word is enough
+let hoverTimer;
+main.addEventListener("pointerover", e => {
+  if (e.pointerType !== "mouse") return;
+  const w = e.target.closest(".w"); clearTimeout(hoverTimer);
+  if (w) hoverTimer = setTimeout(() => { if (w.isConnected && w.matches(":hover")) showWordTip(w, 0); }, 120);
+});
+main.addEventListener("pointerout", e => { if (e.pointerType === "mouse" && e.target.closest(".w") && !e.target.closest(".w").contains(e.relatedTarget)) { clearTimeout(hoverTimer); hideTip(); } });
+main.addEventListener("scroll", hideTip, { passive: true });
 const playWord = el => {
-  const [s, n] = el.dataset.k.split(":"), k = +el.dataset.w, w = book[s][n - 1].w[k];
+  const [s, n] = el.dataset.k.split(":"), k = +el.dataset.w;
   stopAyah(); unmark();
   wa.src = `${WORD_BASE}${pad(s)}_${pad(n)}_${pad(k + 1)}.mp3`;
   wa.play().catch(e => { if (e.name !== "AbortError") audioFailed(); });
   el.classList.add("on"); wa.onended = () => el.classList.remove("on");
-  const r = el.getBoundingClientRect();
-  if (mode === "page" || !document.body.classList.contains("wbw")) showTip(`<i>${esc(w[2])}</i>${esc(w[1])}`, r.left + r.width / 2, r.top, 1800);
 };
 main.addEventListener("click", e => {
   if (e.target.closest("[data-bm],[data-done]")) return;
   const end = e.target.closest("[data-play]");
   if (end) { const [s, n] = end.dataset.play.split(":").map(Number); cur && cur.s === s && cur.n === n && !aa.paused ? pauseAyah() : (follow = true, playAyah(s, n)); return; }
-  const w = e.target.closest(".w"); if (w && !(mode === "page" && besideWord(w, e))) return playWord(w);
+  const w = e.target.closest(".w"), does = ["optTapSound", "optHoverTr", "optHoverTl"].some(id => store.get(id, true));
+  if (w && !(mode === "page" && (!does || besideWord(w, e)))) return tapWord(w, e.pointerType === "mouse");
   if (mode === "page") toggleControls();
 });
 const toggleControls = () => document.body.classList.toggle("reading");
 // a word's box is much taller than its letters; in the reading view the space between the lines counts as empty
 function besideWord(w, e) {
   if (!e.detail) return false;   // not a real tap (screen readers)
-  const r = w.getBoundingClientRect(), em = parseFloat(getComputedStyle(w).fontSize);
+  if (e.target.closest(".gl")) return false;
+  const r = (w.closest(".glossed") ? w.firstChild : w).getBoundingClientRect(), em = parseFloat(getComputedStyle(w).fontSize);
   return Math.abs(e.clientY - (r.top + r.height / 2)) > em * .6;
 }
 $("blank").onclick = toggleControls;                          // above and below the page
 $("turn").addEventListener("click", e => { if (!e.target.closest("button")) toggleControls(); });
-main.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("w")) { e.preventDefault(); playWord(e.target); } });
+main.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("w")) { e.preventDefault(); tapWord(e.target); } });
 
 // ---------- ayah audio with word highlighting ----------
 let cur = null, onWord = -1;     // cur: the ayah being played, {s, n}
