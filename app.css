@@ -92,6 +92,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 #jump{font:inherit;font-size:14px;color:inherit;background:var(--soft);border:0;border-radius:10px;height:40px;padding:0 8px;max-width:120px}
 #jump option{background:var(--sheet);color:var(--ink)}
 a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.find{width:100%;font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:12px;height:48px;padding:0 16px;margin:16px 0 8px}
+.find::placeholder{color:var(--muted)}
 .resume{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;margin:8px 0;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:inherit;text-decoration:none}
 .resume b{color:var(--accent);font-weight:600}
 .list{list-style:none;margin:0;padding:0}
@@ -158,6 +160,7 @@ header,.turn button{transition:opacity .2s}
 .tick span{width:24px;height:24px;border-radius:50%;border:1.500px solid color-mix(in srgb,var(--muted) 55%,transparent);display:grid;place-items:center;color:transparent}
 .tick:hover span{border-color:var(--accent)}
 .tick[aria-pressed=true] span{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.finish{text-align:center;margin:28px 0 0}
 .btn.done{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .btn.done[aria-pressed=true]{background:var(--accent);color:var(--bg)}
 .btn.done[aria-pressed=true] span:nth-of-type(1),.btn.done[aria-pressed=false] span:nth-of-type(2){display:none}

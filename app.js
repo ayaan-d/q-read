@@ -97,6 +97,10 @@ function drawBookmarks() {
   // the surahs on a page come from the page list, which may not be loaded yet
   if (!pages && ids.some(id => id[0] === "p")) loadPages().then(() => { if (mode === "home") drawBookmarks(); }, () => {});
 }
+const juzList = () => index.juz.map(([s, a, , name], i) => {       // each juz with its first and last surah and ayah
+  const next = index.juz[i + 1], [es, ea] = !next ? [114, 6] : next[1] > 1 ? [next[0], next[1] - 1] : [next[0] - 1, index.surahs[next[0] - 2][4]];
+  return { n: i + 1, s, a, es, ea, name };
+});
 const openJuz = new Set();       // juz whose surahs are showing
 function showList(keep) {        // keep: redraw in place after a sync
   const find = keep ? $("find").value : "", y = keep ? scrollY : 0, open = keep && $("bookmarks").querySelector("details")?.open;
@@ -110,10 +114,7 @@ function showList(keep) {        // keep: redraw in place after a sync
     <ul class="list" id="list"></ul>`;
   const juz = () => store.get("homeTab", "surah") === "juz", desc = () => store.get(juz() ? "juzDesc" : "surahDesc", false) === true;
   const order = list => desc() ? [...list].reverse() : list;
-  const juzRows = q => order(index.juz.map(([s, a, , name], i) => {
-    const next = index.juz[i + 1], [es, ea] = !next ? [114, 6] : next[1] > 1 ? [next[0], next[1] - 1] : [next[0] - 1, index.surahs[next[0] - 2][4]];
-    return { n: i + 1, s, a, es, ea, name };
-  })).filter(j => !q || (/^\d+$/.test(q) ? String(j.n) === q : "juz" + j.n === q || index.surahs.slice(j.s - 1, j.es).some(s => [s[1], s[2], s[3]].some(t => fold(t).includes(q)))))
+  const juzRows = q => order(juzList()).filter(j => !q || (/^\d+$/.test(q) ? String(j.n) === q : "juz" + j.n === q || index.surahs.slice(j.s - 1, j.es).some(s => [s[1], s[2], s[3]].some(t => fold(t).includes(q)))))
     .map(j => `<li${openJuz.has(j.n) ? ' class="open"' : ""}><a href="#/${j.s}/${j.a}"><span class="no">${j.n}</span><span class="nm">Juz ${j.n}<small><span class="nb">${esc(index.surahs[j.s - 1][1])} ${j.a} –</span> <span class="nb">${j.es === j.s ? "" : esc(index.surahs[j.es - 1][1]) + " "}${j.ea}</span></small></span><span class="an" lang="ar">${esc(j.name)}</span></a><button class="more" data-more="${j.n}" aria-expanded="${openJuz.has(j.n)}" aria-label="Surahs in juz ${j.n}" title="Surahs in this juz"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>${tickButton("jz", j.n, "Juz " + j.n)}${openJuz.has(j.n) ? inJuz(j) : ""}</li>`).join("");
   const inJuz = j => `<ul>${index.surahs.slice(j.s - 1, j.es).map(s => {
     const a = s[0] === j.s ? j.a : 1, b = s[0] === j.es ? j.ea : s[4];
@@ -148,9 +149,17 @@ const showMarks = () => {
   for (const b of document.querySelectorAll("[data-bm]")) b.setAttribute("aria-pressed", marks.has("bm", b.dataset.bm));
   for (const kind of ["done", "jz"]) for (const b of document.querySelectorAll(`[data-${kind}]`)) b.setAttribute("aria-pressed", marks.has(kind, b.dataset[kind]));
 };
+// Ticking the last surah of a juz ticks the juz too, and unticking a surah of a complete juz unticks it.
+// A juz ticked by hand before all its surahs are read is left alone.
+function toggleSurah(n) {
+  const full = j => index.surahs.slice(j.s - 1, j.es).every(s => marks.has("done", s[0]));
+  const mine = juzList().filter(j => j.s <= n && n <= j.es), before = mine.map(full);
+  marks.toggle("done", n);
+  mine.forEach((j, i) => { const now = full(j); if (now !== before[i] && marks.has("jz", j.n) !== now) marks.set("jz", j.n, now); });
+}
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-bm],[data-done],[data-jz]"); if (!b) return;
-  if (b.dataset.bm) marks.toggle("bm", b.dataset.bm); else if (b.dataset.jz) marks.toggle("jz", b.dataset.jz); else marks.toggle("done", b.dataset.done);
+  if (b.dataset.bm) marks.toggle("bm", b.dataset.bm); else if (b.dataset.jz) marks.toggle("jz", b.dataset.jz); else toggleSurah(+b.dataset.done);
   showMarks(); if (mode === "home" && b.dataset.bm) drawBookmarks();
 });
 
