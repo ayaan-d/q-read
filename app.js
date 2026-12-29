@@ -167,8 +167,32 @@ document.addEventListener("click", e => {
 // So where the colour changes inside a joined pair, a zero-width joiner splits the glyph and keeps the letters
 // connected. Lam-alif and lillah keep their traditional shape: a madd on the alif colours the whole lam-alif.
 const JOINS = /[^\s\p{M}\p{Co}اآأإٱدذرزوؤءةۃ]\p{M}*$/u, LAM = /ل\p{M}*$/u, LETTER = /^\p{Lo}/u;
+// In Safari a joiner in a span of its own does the opposite: the letters on both sides come apart. There the joiner goes
+// inside the pieces, on both sides of the split. A quick measurement tells which kind of browser this is.
+let apart;
+function joinerSplits() {
+  if (apart === undefined) {
+    const el = document.createElement("div"); el.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:40px sans-serif";
+    el.innerHTML = "<span>بب</span><br><span>ب<span>\u200d</span>ب</span>"; document.body.append(el);
+    const [a, b] = [...el.children].filter(x => x.tagName === "SPAN").map(x => x.getBoundingClientRect().width); el.remove();
+    apart = Math.abs(a - b) > 3;
+  }
+  return apart;
+}
+function joinRuns(rs) {
+  rs.forEach((r, k) => {                     // lam-alif and lillah stay in one piece, or they would lose their shape
+    const next = rs[k + 1], lam = next && r[1].match(LAM), alif = lam && next[1].match(/^[اآ]\p{M}*/u), allah = lam && /^ل\p{M}*ه/u.test(next[1]);
+    if (!alif && !allah) return;
+    if (allah || !r[0] && next[0].startsWith("madda")) { next[1] = lam[0] + next[1]; r[1] = r[1].slice(0, lam.index); }
+    else { r[1] += alif[0]; next[1] = next[1].slice(alif[0].length); }
+  });
+  rs = rs.filter(r => r[1]);
+  const ends = rs.map((r, k) => { const next = rs[k + 1]; return !!next && LETTER.test(next[1]) && next[1][0] !== "ء" && JOINS.test(r[1]); });
+  return rs.map((r, k) => { const t = (ends[k - 1] ? "\u200d" : "") + esc(r[1]) + (ends[k] ? "\u200d" : ""); return r[0] ? `<span class="tj ${r[0]}">${t}</span>` : t; }).join("");
+}
 function runsHTML(runs) {
   const rs = runs.map(r => typeof r === "string" ? ["", r] : [index.rules[r[0]], r[1]]);
+  if (rs.length > 1 && joinerSplits()) return joinRuns(rs);
   let out = "";
   rs.forEach((r, k) => {
     const next = rs[k + 1]; let zj = "";
